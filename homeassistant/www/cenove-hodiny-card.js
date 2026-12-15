@@ -17,7 +17,7 @@
 //    grid_entity: sensor.go_econtroller_grid_power
 //    show_chart: true
 // ============================================================================
-const CH_VERSION = '1.0.0';
+const CH_VERSION = '1.0.1';
 
 // Názvy entit v ESPHome (musí odpovídat "name:" v YAML)
 const CH_NAMES = {
@@ -138,7 +138,8 @@ class CenoveHodinyCard extends HTMLElement {
     const svg = root.getElementById('ring');
     this._leds = [];
     for (let k = 0; k < 24; k++) {
-      const a = (k / 24) * 2 * Math.PI - Math.PI / 2;
+      // +0.5: střed diody = střed jejího 30min intervalu → celé hodiny padnou do mezery mezi diodami
+      const a = ((k + 0.5) / 24) * 2 * Math.PI - Math.PI / 2;
       const c = document.createElementNS(NS, 'circle');
       c.setAttribute('cx', 130 + 105 * Math.cos(a)); c.setAttribute('cy', 130 + 105 * Math.sin(a)); c.setAttribute('r', 9.5);
       svg.appendChild(c); this._leds.push(c);

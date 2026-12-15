@@ -81,7 +81,8 @@
   const svg = card.querySelector('#rp-svg');
   const leds = [];
   for (let k = 0; k < N; k++) {
-    const a = (k / N) * 2 * Math.PI - Math.PI / 2;
+    // +0.5: střed diody = střed jejího 30min intervalu → celé hodiny padnou do mezery mezi diodami
+    const a = ((k + 0.5) / N) * 2 * Math.PI - Math.PI / 2;
     const c = document.createElementNS(NS, 'circle');
     c.setAttribute('cx', 130 + 105 * Math.cos(a));
     c.setAttribute('cy', 130 + 105 * Math.sin(a));
