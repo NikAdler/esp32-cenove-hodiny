@@ -16,8 +16,14 @@
 //    price_entity: sensor.goodwe_inverter_cena_spotreby
 //    grid_entity: sensor.go_econtroller_grid_power
 //    show_chart: true
+//    show_tiles: true
+//    layout: auto          # auto | horizontal | vertical
+//    ring_size: 0          # px, 0 = automaticky podle šířky karty
+//
+//  Velikost karty: v zobrazení „Sekce“ jde měnit tažením / na kartě Rozvržení
+//  v editoru (getGridOptions). Obsah se přizpůsobuje šířce (CSS container queries).
 // ============================================================================
-const CH_VERSION = '1.0.1';
+const CH_VERSION = '1.1.0';
 
 // Názvy entit v ESPHome (musí odpovídat "name:" v YAML)
 const CH_NAMES = {
@@ -46,10 +52,26 @@ class CenoveHodinyCard extends HTMLElement {
       price_entity: 'sensor.goodwe_inverter_cena_spotreby',
       grid_entity: 'sensor.go_econtroller_grid_power',
       show_chart: true,
+      show_tiles: true,
+      layout: 'auto',
+      ring_size: 0,
       ...config,
     };
     this._ids = null;
     if (!this.shadowRoot) this._build();
+    this._applyLayout();
+  }
+
+  _applyLayout() {
+    const r = this.shadowRoot; if (!r) return;
+    const wrap = r.querySelector('.wrap');
+    wrap.className = `wrap ${['horizontal', 'vertical'].includes(this._cfg.layout) ? this._cfg.layout : 'auto'}`;
+    const rs = parseInt(this._cfg.ring_size, 10);
+    if (rs > 0) wrap.style.setProperty('--ring-size', `${rs}px`); else wrap.style.removeProperty('--ring-size');
+    r.querySelector('.tiles').style.display = this._cfg.show_tiles === false ? 'none' : '';
+    r.getElementById('chartbox').style.display = this._cfg.show_chart === false ? 'none' : '';
+    const side = r.querySelector('.side');
+    side.style.display = this._cfg.show_tiles === false && this._cfg.show_chart === false ? 'none' : '';
   }
 
   set hass(hass) {
@@ -62,6 +84,31 @@ class CenoveHodinyCard extends HTMLElement {
 
   getCardSize() { return this._cfg?.show_chart === false ? 4 : 6; }
   static getStubConfig() { return {}; }
+
+  // Zobrazení „Sekce“: výchozí a minimální velikost, uživatel může měnit
+  getGridOptions() { return { columns: 12, rows: 5, min_columns: 4, min_rows: 3 }; }
+
+  // Vizuální editor karty (HA vygeneruje formulář ze schématu)
+  static getConfigForm() {
+    const labels = {
+      layout: 'Rozvržení', ring_size: 'Velikost kroužku (0 = automaticky)', show_tiles: 'Zobrazit dlaždice',
+      show_chart: 'Zobrazit graf', device_name: 'Název zařízení ESPHome', price_entity: 'Entita ceny', grid_entity: 'Entita výkonu sítě',
+    };
+    return {
+      schema: [
+        { name: 'layout', selector: { select: { mode: 'dropdown', options: [
+          { value: 'auto', label: 'Automaticky podle šířky' }, { value: 'horizontal', label: 'Vedle sebe' }, { value: 'vertical', label: 'Pod sebou' }] } } },
+        { name: 'ring_size', selector: { number: { min: 0, max: 400, step: 10, mode: 'slider', unit_of_measurement: 'px' } } },
+        { type: 'grid', name: '', schema: [
+          { name: 'show_tiles', selector: { boolean: {} } },
+          { name: 'show_chart', selector: { boolean: {} } }] },
+        { name: 'device_name', selector: { text: {} } },
+        { name: 'price_entity', selector: { entity: { domain: 'sensor' } } },
+        { name: 'grid_entity', selector: { entity: { domain: 'sensor' } } },
+      ],
+      computeLabel: (s) => labels[s.name],
+    };
+  }
 
   connectedCallback() { this._run = true; requestAnimationFrame(() => this._frame()); this._chartTimer = setInterval(() => this._drawChart(), 5000); }
   disconnectedCallback() { this._run = false; clearInterval(this._chartTimer); }
@@ -106,27 +153,37 @@ class CenoveHodinyCard extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' });
     root.innerHTML = `
       <style>
-        ha-card{padding:16px}
-        .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
-        .ring{background:#0d0d0d;border-radius:12px;padding:8px;line-height:0;flex:0 0 auto}
-        .side{flex:1;min-width:200px}
+        :host{display:block;height:100%}
+        ha-card{display:block;padding:14px;height:100%;box-sizing:border-box;container-type:inline-size;overflow:hidden}
+        .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+        .ring{background:#0d0d0d;border-radius:12px;padding:6px;line-height:0;box-sizing:border-box;
+              width:var(--ring-size,clamp(130px,38cqw,260px));aspect-ratio:1}
+        .ring svg{width:100%;height:100%;display:block}
+        .side{min-width:0}
+        .wrap.vertical{grid-template-columns:minmax(0,1fr)}
+        .wrap.vertical .ring{margin:0 auto;width:var(--ring-size,min(280px,80cqw))}
+        @container (max-width: 440px){
+          .wrap.auto{grid-template-columns:minmax(0,1fr)}
+          .wrap.auto .ring{margin:0 auto;width:var(--ring-size,min(280px,80cqw))}
+        }
         .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
-        .tile{background:var(--secondary-background-color,rgba(127,127,127,.1));border-radius:8px;padding:6px 10px}
-        .l{font-size:12px;color:var(--secondary-text-color)}
+        .tile{background:var(--secondary-background-color,rgba(127,127,127,.1));border-radius:8px;padding:6px 10px;min-width:0}
+        .l{font-size:12px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .v{font-size:16px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        @container (max-width: 620px){ .tile{padding:5px 8px} .v{font-size:14px} .l{font-size:11px} }
         .h{font-size:12px;color:var(--secondary-text-color);margin:2px 0 4px}
         svg.chart{width:100%;height:100px;color:var(--secondary-text-color)}
         .warn{font-size:12px;color:var(--warning-color,#e6a100);margin-top:6px}
       </style>
       <ha-card>
         <div class="wrap">
-          <div class="ring"><svg id="ring" width="210" height="210" viewBox="0 0 260 260"></svg></div>
+          <div class="ring"><svg id="ring" viewBox="0 0 260 260"></svg></div>
           <div class="side">
             <div class="tiles">
               <div class="tile"><div class="l">Stav</div><div class="v" id="st">–</div></div>
               <div class="tile"><div class="l">Cena teď</div><div class="v" id="pr">–</div></div>
               <div class="tile"><div class="l">Síť</div><div class="v" id="gr">–</div></div>
-              <div class="tile"><div class="l">Nejlevnější (12 h)</div><div class="v" id="ch">–</div></div>
+              <div class="tile"><div class="l" title="Nejlevnější hodina v příštích 12 h">Nejlevnější</div><div class="v" id="ch">–</div></div>
             </div>
             <div id="chartbox"><div class="h">Cena na dalších 24 h (Kč/kWh)</div>
               <svg class="chart" id="chart" viewBox="0 0 480 110" preserveAspectRatio="none"></svg></div>
@@ -249,19 +306,19 @@ class CenoveHodinyCard extends HTMLElement {
     const st = this._st('status');
     set('st', st ? (st.state === 'unavailable' ? 'ESP offline' : st.state) : '–');
     const p = parseFloat(this._hass.states[this._cfg.price_entity]?.state);
-    set('pr', isNaN(p) ? '–' : `${p.toFixed(2)} Kč`);
+    set('pr', isNaN(p) ? '–' : `${p.toFixed(2).replace('.', ',')} Kč`);
     const g = parseFloat(this._hass.states[this._cfg.grid_entity]?.state);
-    set('gr', isNaN(g) ? '–' : g < 0 ? `dodávka ${Math.round(-g)} W` : `odběr ${Math.round(g)} W`);
+    const pw = (w) => (Math.abs(w) >= 1000 ? `${(Math.abs(w) / 1000).toFixed(1).replace('.', ',')} kW` : `${Math.round(Math.abs(w))} W`);
+    set('gr', isNaN(g) ? '–' : g < 0 ? `dodávka ${pw(g)}` : `odběr ${pw(g)}`);
     // nejlevnější hodina v příštích 12 h
     const tNow = Math.floor(Date.now() / 1000); let best = null, bestTs = 0;
     for (let ts = tNow - (tNow % 3600); ts < tNow + 12 * 3600; ts += 3600) {
       const v = this._priceAt(ts); if (v !== null && (best === null || v < best)) { best = v; bestTs = ts; }
     }
-    set('ch', best === null ? '–' : `${String(new Date(bestTs * 1000).getHours()).padStart(2, '0')}:00 • ${best.toFixed(2)} Kč`);
+    set('ch', best === null ? '–' : `${String(new Date(bestTs * 1000).getHours()).padStart(2, '0')}:00 · ${best.toFixed(2).replace('.', ',')}`);
     const missing = Object.keys(CH_NAMES).filter((k) => !this._ids?.[k]);
     r.getElementById('warn').textContent = missing.length === Object.keys(CH_NAMES).length
       ? `Nenalezeny entity zařízení „${this._cfg.device_name}“ – používám výchozí nastavení.` : '';
-    r.getElementById('chartbox').style.display = this._cfg.show_chart === false ? 'none' : '';
   }
 
   _drawChart() {

@@ -108,12 +108,17 @@ UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a 
 ## 5a. Lovelace karta `cenove-hodiny-card`
 Stejná simulace kroužku jako `ring_preview.js`, ale jako karta do dashboardu HA. Nepotřebuje přístup k ESP ani internet.
 - **Data:** bere přímo z HA. Cenu a předpověď z `sensor.goodwe_inverter_cena_spotreby` (atribut `price_list`, mapa hodina → cena), síť z `sensor.go_econtroller_grid_power`. Nastavení čte z entit zařízení, které hledá podle `friendly_name` = `"<device_name> <název entity>"` (seznam `CH_NAMES`). Záložně hledá podle konce jména a `entity_id` obsahujícího název zařízení.
-- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.0.1` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
+- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.1.0` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
 - **Konfigurace karty:**
   ```yaml
   type: custom:cenove-hodiny-card
-  # volitelné: device_name: ESP32_20251208, price_entity: …, grid_entity: …, show_chart: true
+  # volitelné (vše jde nastavit i ve vizuálním editoru karty):
+  # layout: auto | horizontal | vertical    (auto: pod 440 px šířky se kroužek dá nad údaje)
+  # ring_size: 0                            (px, 0 = podle šířky karty, 130–260 px)
+  # show_tiles: true, show_chart: true
+  # device_name: ESP32_20251208, price_entity: …, grid_entity: …
   ```
+- **Velikost (v1.1.0):** obsah se přizpůsobuje šířce karty přes CSS container queries. V zobrazení *Sekce* má karta `getGridOptions` (výchozí 12 × 5, minimum 4 × 3), takže jde zvětšovat a zmenšovat v editoru na kartě *Rozvržení*. Vizuální editor generuje HA ze `getConfigForm()`.
 - Když nenajde entity zařízení, ukáže varování a použije výchozí hodnoty. Když je ESP nedostupné, dlaždice Stav ukáže „ESP offline“.
 - **Logika je teď na třech místech:** firmware (C++), `ring_preview.js` a `cenove-hodiny-card.js`. Při změně chování upravit všechna tři.
 
