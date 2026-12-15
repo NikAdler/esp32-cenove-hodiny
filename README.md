@@ -1,0 +1,121 @@
+# Cenový semafor + cenové hodiny (ESP32_20251208)
+
+LED kroužek (24× WS2812B) řízený ESP32, který ukazuje cenu elektřiny ze spotu.
+Střídá dva režimy s plynulým „dýcháním“ (ease-in-out přes sinus):
+
+- **Semafor:** celý kroužek jednou barvou podle aktuální ceny. Přetok z FVE má přednost a svítí zeleně.
+- **Cenové hodiny:** 12h ciferník, 24 LED po 30 min, LED na pozici 12 = 12:00/24:00. Každá LED má barvu ceny v daném čase. Aktuální pozice je označená bílou „ručičkou“ a rozsvícení probíhá oběhem po směru hodin.
+
+Autor/uživatel: Dominik (HA na Raspberry Pi 4, HAOS, ESPHome Builder add-on). Komunikace česky, technické termíny anglicky, body číslovat (1.1, 1.2 …).
+
+---
+
+## 0. Struktura repozitáře
+
+```
+esphome/esp32-20251208.yaml      → /config/esphome/esp32-20251208.yaml
+esphome/ring_preview.js          → /config/esphome/ring_preview.js
+esphome/secrets.example.yaml     → vzor pro /config/esphome/secrets.yaml (hodnoty nejsou v repu)
+homeassistant/template_sensors.yaml → obsah pro HA /config/template_sensors.yaml
+```
+
+Nasazení: v ESPHome Builderu EDIT → vložit YAML → INSTALL (Wirelessly); `ring_preview.js` nahrát přes File editor / Studio Code Server; po změně šablony v HA Nástroje pro vývojáře → YAML → Entity šablon → znovu načíst.
+
+## 1. Soubory
+
+| Soubor | Kde žije | Účel |
+|---|---|---|
+| `esp32-20251208.yaml` | `/config/esphome/` | Firmware ESPHome (ESP32 DevKit, `esp32dev`, framework **esp-idf**) |
+| `ring_preview.js` | `/config/esphome/` (vedle YAML) | Vlastní JS vložený do web_server v3 přes `js_include`; živý náhled kroužku + graf cen |
+| definice v `template_sensors.yaml` | HA `/config/` (`template: !include template_sensors.yaml`) | Template sensor `sensor.cenove_hodiny_predpoved` připravuje předpověď pro ESP |
+| `secrets.yaml` | `/config/esphome/` | `esp32_20251208_api_key`, `esp32_20251208_ota_password`, `esp32_20251208_ap_password`, `wifi_ssid`, `wifi_password` |
+
+Název zařízení `esp32-20251208` a ID entit **neměnit** (uživatel chce stabilní identifikátory).
+
+---
+
+## 2. Tok dat
+
+```
+GoodWe/Proteus (HA)                         HA template                          ESP32
+sensor.goodwe_inverter_cena_spotreby ──► sensor.cenove_hodiny_predpoved ──► text_sensor "Předpověď (data)" → globals fc_prices/fc_start
+   (state = cena teď, attr price_list)       "<epoch>;<p>,<p>,..."            sensor "Cena teď"
+sensor.go_econtroller_grid_power ─────────────────────────────────────────► sensor "Výkon sítě"
+HA time ──────────────────────────────────────────────────────────────────► time ha_time
+```
+
+### 2.1 Vstupní entity HA
+- `sensor.goodwe_inverter_cena_spotreby` – celková cena odběru v Kč/kWh (spot + distribuce + poplatky + DPH). Atribut `price_list` = seznam `{start: ISO UTC 'Z', price_kwh}` po hodinách, typicky od dnešního rána do ~2 dnů.
+- `sensor.go_econtroller_grid_power` – W, **+ = odběr ze sítě, − = dodávka do sítě**.
+
+### 2.2 Formát předpovědi
+`"<epoch začátku aktuální hodiny>;<cena>,<cena>,..."`, max. 24 hodnot se 2 desetinnými místy (~130 znaků, musí zůstat < 255 kvůli limitu stavu v HA). Hodnota s indexem `i` platí pro `[epoch + i*3600, +3600)`. Šablona bere hodiny, kde `start + 3600 > now`.
+
+---
+
+## 3. Logika (musí být shodná ve firmwaru i v `ring_preview.js`)
+
+### 3.1 Barvy
+- Škála `lo`–`hi`: buď **absolutní** (`Zelená do`, `Červená od`), nebo **relativní** (min/max cen v příštích 12 h, krok 30 min, s minimálním rozpětím `Relativní škála – min. rozpětí` kolem středu).
+- `t = clamp((p-lo)/(hi-lo))`: zelená (0,255,0) → žlutooranžová (255,160,0) → červená (255,0,0).
+- Semafor: pokud `grid < −Přetok pro zelený semafor` → čistá zelená, jinak barva aktuální ceny.
+
+### 3.2 Cyklus „Střídat“ (ukotvený na reálný čas!)
+```
+pause = 200 ms; fi = fo = (trans_ms − pause)/2
+segS = fi + hold_sem + fo + pause;  segC = fi + hold_clock + fo + pause
+t = wall_clock_ms % (segS + segC)
+```
+Uvnitř segmentu: fade-in `ease(lt/fi)` → hold (1) → fade-out `ease(1−…)` → pauza (0). V režimu hodin se při fade-in navíc LED rozsvěcují oběhem: `f = clamp(sweep*N − d)`.
+**Fáze se počítá z epoch času, ne z `millis()`**, aby náhled v prohlížeči (Date.now()) běžel synchronně s kroužkem. Firmware skládá `wall_ms` ze sekund z `ha_time` a zlomku z `millis()`.
+
+### 3.3 Ciferník
+`slot = 43200/N` (1800 s). `cur = sec12/slot`, kde `sec12` jsou sekundy od 0:00/12:00. Pozice `k` ukazuje čas `slot_start + ((k−cur+N)%N)*slot`. Bez ceny pro daný čas LED nesvítí. Fyzické mapování LED: `LED na pozici 12:00` (offset) + `Směr LED`.
+
+### 3.4 Priority stavů (efekt `addressable_lambda` "Cenové hodiny", 20 ms)
+1. `Test montáže` → LED 12:00 bíle, další modře (`g_state` 5)
+2. Bez API / bez času / cena NaN → pomalé bílé dýchání 5 s (`g_state` 0)
+3. Noc (`Noc od`–`Noc do`, přes půlnoc OK; od == do = bez noci) → jen semafor v `Jas noc` (3)
+4. Režim: Střídat / Jen semafor / Jen hodiny (1 semafor, 2 hodiny, 4 přechod)
+
+`Stav kroužku` publikuje jen při změně. Když efekt 2 s nekreslí (`g_last_frame`), hlásí „Efekt neběží“.
+
+---
+
+## 4. Nastavení (template number/select, `restore_value: true`)
+Barvy a prahy: `Barevná škála`, `Zelená do` (7.0), `Červená od` (10.0), `Relativní škála – min. rozpětí` (1.5), `Přetok pro zelený semafor` (300 W).
+Animace: `Režim zobrazení`, `Doba semaforu` (10 s), `Doba hodin` (10 s), `Délka přechodu (dýchání)` (3000 ms), `Ručička – podíl bílé` (50 %).
+Jas a noc: `Jas den` (50 %), `Jas noc (0 = vypnuto)` (8 %), `Noc od` (22), `Noc do` (6).
+Montáž: `LED na pozici 12:00` (0), `Směr LED`, `Test montáže (LED 12:00 bíle)`.
+
+UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a noční režim, Montáž kroužku, Systém. `local: true` znamená, že frontend je ve firmwaru a stránka funguje bez internetu.
+
+---
+
+## 5. `ring_preview.js` – jak funguje
+- web_server ho servíruje jako `/0.js` (`<script type=module>` před `<esp-app>`). Skript vloží kartu **před** `<esp-app>` a standardní UI zůstává pod ní.
+- Otevírá vlastní `EventSource('/events')` a poslouchá událost `state`. JSON obsahuje `id` ve tvaru **`<domain>/<entity name>`** (ESPHome 2026.x adresuje entity jménem, ne object_id), dále `value` a `state`. Light posílá `state: "ON"/"OFF"`, switch `value: bool`, number `value` jako string.
+- Seznam jmen entit je v objektu `E` na začátku souboru. **Při přejmenování entity v YAML je nutné upravit i `E`.**
+- Entita `Předpověď (data)` má `disabled_by_default: true`. Nesmí být `internal`, jinak se do `/events` neposílá.
+- Náhled ukazuje barvy v plném jasu, `Jas den` ignoruje. Graf 24 h se překresluje každých 5 s.
+
+---
+
+## 6. Hardware
+- Kroužek WS2812B, 24 LED, data **GPIO16** přes 330 Ω, 1000 µF na napájení, společná zem.
+- Napájení 5 V / 2 A: kroužek přímo, ESP přes VIN (ne přes USB desky).
+- Pokud LED blikají nebo mají chybné barvy, příčinou bývá 3,3V datový signál. Řešení je 74AHCT125.
+- `esp32_rmt_led_strip`, `chipset: WS2812`, `channel_colors: GRB` (`rgb_order` je od 2026.x deprecated).
+
+---
+
+## 7. Známé problémy a poučení
+- **Zaseknutý „Přechod“ / „Efekt neběží“:** světlo `Kroužek` bylo vypnuto a zapnuto bez efektu, nebo je zapnutý `Test montáže`, nebo jsou divné hodnoty dob. Pomůže restart (on_boot zapne efekt), nebo ručně zvolit efekt „Cenové hodiny“.
+- **„Nejlevnější hodina“ = „–“:** ESP nedostává `sensor.cenove_hodiny_predpoved`. Zkontrolovat template v HA a reload Template entities.
+- Plnou kompilaci nebylo možné ověřit v cloudovém prostředí (blokované stahování ESP-IDF). YAML prošel `esphome config` (2026.11.3) a JS byl testován v Chromiu proti mock `/events`. Ověřeno v provozu (log 15. 12. 2026): cyklus 10/3/10/3 s, předpověď 24 h, nejlevnější hodina správně.
+- OTA používá heslo (ESPHome doporučuje `encryption`). Ponecháno kvůli kompatibilitě, k možné změně později.
+
+## 8. Možné další kroky
+- Zvážit vlastní barvu pro přetok FVE (odlišit od „levné“ zelené).
+- Světelné čidlo pro automatický noční jas místo pevných hodin.
+- Tlačítko: na pár sekund ukázat nejlevnější okno.

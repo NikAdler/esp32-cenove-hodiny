@@ -1,0 +1,19 @@
+# Vložit do HA souboru template_sensors.yaml (configuration.yaml: template: !include template_sensors.yaml)
+# Výstup: "<epoch začátku aktuální hodiny>;<cena>,<cena>,..." (max. 24 hodin, < 255 znaků)
+- sensor:
+    - name: "Cenové hodiny předpověď"
+      unique_id: cenove_hodiny_predpoved
+      icon: mdi:clock-time-four-outline
+      availability: >
+        {{ state_attr('sensor.goodwe_inverter_cena_spotreby', 'price_list') is not none }}
+      state: >
+        {% set now_ts = now().timestamp() %}
+        {% set ns = namespace(out=[], first=none) %}
+        {% for p in state_attr('sensor.goodwe_inverter_cena_spotreby', 'price_list') or [] %}
+          {% set ts = as_timestamp(p.start) %}
+          {% if ts + 3600 > now_ts and ns.out | length < 24 %}
+            {% if ns.first is none %}{% set ns.first = ts | int %}{% endif %}
+            {% set ns.out = ns.out + ['%.2f' | format(p.price_kwh | float)] %}
+          {% endif %}
+        {% endfor %}
+        {{ (ns.first ~ ';' ~ ns.out | join(',')) if ns.first is not none else '' }}
