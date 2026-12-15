@@ -126,6 +126,7 @@ Stejná simulace kroužku jako `ring_preview.js`, ale jako karta do dashboardu H
 - **Zaseknutý „Přechod“ / „Efekt neběží“:** světlo `Kroužek` bylo vypnuto a zapnuto bez efektu, nebo je zapnutý `Test montáže`, nebo jsou divné hodnoty dob. Pomůže restart (on_boot zapne efekt), nebo ručně zvolit efekt „Cenové hodiny“.
 - **„Nejlevnější hodina“ = „–“:** ESP nedostává `sensor.cenove_hodiny_predpoved`. Zkontrolovat template v HA a reload Template entities.
 - Plnou kompilaci nebylo možné ověřit v cloudovém prostředí (blokované stahování ESP-IDF). YAML prošel `esphome config` (2026.11.3) a JS byl testován v Chromiu proti mock `/events`. Ověřeno v provozu (log 15. 12. 2026): cyklus 10/3/10/3 s, předpověď 24 h, nejlevnější hodina správně.
+- **Platforma `homeassistant` má `internal: true` jako výchozí**, i když má entita `name:`. Interní entity se neposílají do `/events`, takže je náhled neviděl: „Cena teď“ a „Síť“ byly prázdné a kroužek šedý. U `grid_power`, `price_now` a `forecast_raw` je proto `internal: false`.
 - **`js_include` + `local: true` nefunguje** (viz kap. 4) – první nasazení skončilo „vidím klasické rozhraní“. Pokud by bylo potřeba UI plně offline, je nutné napsat vlastní kompletní frontend (`js_url: ""` + vlastní ovládání nastavení v `ring_preview.js`).
 - OTA používá heslo (ESPHome doporučuje `encryption`). Ponecháno kvůli kompatibilitě, k možné změně později.
 

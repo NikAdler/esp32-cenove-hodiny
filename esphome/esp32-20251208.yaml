@@ -97,6 +97,7 @@ globals:
 sensor:
   - platform: homeassistant
     id: grid_power
+    internal: false            # homeassistant platforma je jinak interní → chybí ve web UI i v /events
     name: "Výkon sítě"
     entity_id: sensor.go_econtroller_grid_power
     unit_of_measurement: "W"
@@ -108,6 +109,7 @@ sensor:
 
   - platform: homeassistant
     id: price_now
+    internal: false            # homeassistant platforma je jinak interní → chybí ve web UI i v /events
     name: "Cena teď"
     entity_id: sensor.goodwe_inverter_cena_spotreby
     unit_of_measurement: "Kč/kWh"
@@ -119,6 +121,7 @@ sensor:
 text_sensor:
   - platform: homeassistant
     id: forecast_raw
+    internal: false            # homeassistant platforma je jinak interní → chybí ve web UI i v /events
     name: "Předpověď (data)"
     entity_id: sensor.cenove_hodiny_predpoved
     disabled_by_default: true      # skryté v HA i v UI, ale posílá se do náhledu kroužku
