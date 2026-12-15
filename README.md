@@ -123,9 +123,22 @@ Stejná simulace kroužku jako `ring_preview.js`, ale jako karta do dashboardu H
 - **Logika je teď na třech místech:** firmware (C++), `ring_preview.js` a `cenove-hodiny-card.js`. Při změně chování upravit všechna tři.
 
 ## 6. Hardware
-- Kroužek WS2812B, 24 LED, data **GPIO16** přes 330 Ω, 1000 µF na napájení, společná zem.
-- Napájení 5 V / 2 A: kroužek přímo, ESP přes VIN (ne přes USB desky).
-- Pokud LED blikají nebo mají chybné barvy, příčinou bývá 3,3V datový signál. Řešení je 74AHCT125.
+- **Deska:** ESP32-DevKitV1, 30 pinů, micro-USB, převodník CH9102.
+- **Kroužek:** WS2812B, 24 LED, montovaný pootočený o 7,5° (viz 3.3).
+- **Napájení (rozhodnutí 15. 12. 2026):** nabíječka 5 V (aspoň 1 A, nejlépe 2 A) do **micro-USB na desce**. Kroužek se napájí z pinu **VIN**, kde je USB 5 V za ochrannou diodou, tedy ~4,7 V. Cesta přes desku snese ~1 A, proto firmware obsahuje **proudový omezovač**: každý snímek odhadne odběr LED (20 mA na kanál + 1 mA klid/LED, z hodnot před gamma korekcí, tedy konzervativně) a při překročení `led_max_ma` (substitution, 600 mA) celý snímek úměrně ztlumí. ESP (~250 mA) + LED ≤ 600 mA ≈ 850 mA < 1 A. Odhad je vidět v diagnostické entitě `Odhad odběru LED`.
+- **Převodník úrovní 74HCT125** (DIP-14, koupeno v GM Electronic). Obousměrné převodníky s BSS138 (např. Laskakit LA161006) na WS2812 **nefungují spolehlivě** (pomalé hrany). Laskakit 74HCT125 nevede.
+
+| Odkud | Kam |
+|---|---|
+| ESP VIN | kroužek 5V, 74HCT125 pin 14 (VCC) |
+| ESP GND | kroužek GND, 74HCT125 pin 7 |
+| ESP D16 (RX2) = GPIO16 | 74HCT125 pin 2 (1A) |
+| 74HCT125 pin 3 (1Y) | 330 Ω → kroužek DIN |
+| 74HCT125 pin 1 (1OE) | GND (kanál zapnut) |
+| 74HCT125 piny 4, 10, 13 (OE) | VCC (nepoužité kanály vypnuty) |
+| 74HCT125 piny 5, 9, 12 (vstupy) | GND (aby nekmitaly) |
+| 1000 µF / 16 V (AISHI) | mezi 5V a GND u kroužku, pruh (−) na GND |
+
 - `esp32_rmt_led_strip`, `chipset: WS2812`, `channel_colors: GRB` (`rgb_order` je od 2026.x deprecated).
 
 ---
