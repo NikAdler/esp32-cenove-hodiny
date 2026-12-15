@@ -88,7 +88,7 @@ Animace: `Režim zobrazení`, `Doba semaforu` (10 s), `Doba hodin` (10 s), `Dél
 Jas a noc: `Jas den` (50 %), `Jas noc (0 = vypnuto)` (8 %), `Noc od` (22), `Noc do` (6).
 Montáž: `LED na pozici 12:00` (0), `Směr LED`, `Test montáže (LED 12:00 bíle)`.
 
-UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a noční režim, Montáž kroužku, Systém. `local: true` znamená, že frontend je ve firmwaru a stránka funguje bez internetu.
+UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a noční režim, Montáž kroužku, Systém. **`local: false` je povinné**: s `local: true` ESPHome (ověřeno na 2026.11) servíruje předpřipravený index z `server_index_v3.h`, který `/0.js` neobsahuje, takže `js_include` se tiše ignoruje. Důsledek: standardní část UI se stahuje z CDN ESPHome a prohlížeč potřebuje internet. Karta s náhledem se načítá z ESP.
 
 ---
 
@@ -113,6 +113,7 @@ UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a 
 - **Zaseknutý „Přechod“ / „Efekt neběží“:** světlo `Kroužek` bylo vypnuto a zapnuto bez efektu, nebo je zapnutý `Test montáže`, nebo jsou divné hodnoty dob. Pomůže restart (on_boot zapne efekt), nebo ručně zvolit efekt „Cenové hodiny“.
 - **„Nejlevnější hodina“ = „–“:** ESP nedostává `sensor.cenove_hodiny_predpoved`. Zkontrolovat template v HA a reload Template entities.
 - Plnou kompilaci nebylo možné ověřit v cloudovém prostředí (blokované stahování ESP-IDF). YAML prošel `esphome config` (2026.11.3) a JS byl testován v Chromiu proti mock `/events`. Ověřeno v provozu (log 15. 12. 2026): cyklus 10/3/10/3 s, předpověď 24 h, nejlevnější hodina správně.
+- **`js_include` + `local: true` nefunguje** (viz kap. 4) – první nasazení skončilo „vidím klasické rozhraní“. Pokud by bylo potřeba UI plně offline, je nutné napsat vlastní kompletní frontend (`js_url: ""` + vlastní ovládání nastavení v `ring_preview.js`).
 - OTA používá heslo (ESPHome doporučuje `encryption`). Ponecháno kvůli kompatibilitě, k možné změně později.
 
 ## 8. Možné další kroky
