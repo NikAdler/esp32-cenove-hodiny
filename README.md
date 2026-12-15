@@ -17,6 +17,7 @@ esphome/esp32-20251208.yaml      → /config/esphome/esp32-20251208.yaml
 esphome/ring_preview.js          → /config/esphome/ring_preview.js
 esphome/secrets.example.yaml     → vzor pro /config/esphome/secrets.yaml (hodnoty nejsou v repu)
 homeassistant/template_sensors.yaml → obsah pro HA /config/template_sensors.yaml
+homeassistant/www/cenove-hodiny-card.js → /config/www/cenove-hodiny-card.js (Lovelace karta)
 ```
 
 Nasazení: v ESPHome Builderu EDIT → vložit YAML → INSTALL (Wirelessly); `ring_preview.js` nahrát přes File editor / Studio Code Server; po změně šablony v HA Nástroje pro vývojáře → YAML → Entity šablon → znovu načíst.
@@ -100,6 +101,18 @@ UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a 
 - Náhled ukazuje barvy v plném jasu, `Jas den` ignoruje. Graf 24 h se překresluje každých 5 s.
 
 ---
+
+## 5a. Lovelace karta `cenove-hodiny-card`
+Stejná simulace kroužku jako `ring_preview.js`, ale jako karta do dashboardu HA. Nepotřebuje přístup k ESP ani internet.
+- **Data:** bere přímo z HA. Cenu a předpověď z `sensor.goodwe_inverter_cena_spotreby` (atribut `price_list`, mapa hodina → cena), síť z `sensor.go_econtroller_grid_power`. Nastavení čte z entit zařízení, které hledá podle `friendly_name` = `"<device_name> <název entity>"` (seznam `CH_NAMES`). Záložně hledá podle konce jména a `entity_id` obsahujícího název zařízení.
+- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.0.0` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
+- **Konfigurace karty:**
+  ```yaml
+  type: custom:cenove-hodiny-card
+  # volitelné: device_name: ESP32_20251208, price_entity: …, grid_entity: …, show_chart: true
+  ```
+- Když nenajde entity zařízení, ukáže varování a použije výchozí hodnoty. Když je ESP nedostupné, dlaždice Stav ukáže „ESP offline“.
+- **Logika je teď na třech místech:** firmware (C++), `ring_preview.js` a `cenove-hodiny-card.js`. Při změně chování upravit všechna tři.
 
 ## 6. Hardware
 - Kroužek WS2812B, 24 LED, data **GPIO16** přes 330 Ω, 1000 µF na napájení, společná zem.
