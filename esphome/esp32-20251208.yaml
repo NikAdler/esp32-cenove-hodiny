@@ -654,15 +654,18 @@ light:
 
             // ---------- proudový omezovač (bezpečnost napájení) ----------
             // WS2812B: ~20 mA na kanál při plné hodnotě + ~1 mA klidový odběr na LED.
-            // Počítá se z hodnot před gamma korekcí → odhad je konzervativní (vyšší než skutečnost).
+            // Hodnoty v bufferu jsou PŘED gamma korekcí (2.8), na LED jde výrazně méně
+            // (např. 160/255 → ~27 %), proto se odhad počítá z hodnot po korekci = skutečný odběr.
             {
-              uint32_t sum = 0;
-              for (int i = 0; i < N; i++) { Color c = it[i].get(); sum += c.r + c.g + c.b; }
+              auto lin = [](uint8_t v) { return powf(v / 255.0f, 2.8f); };
+              float sum = 0;
+              for (int i = 0; i < N; i++) { Color c = it[i].get(); sum += lin(c.r) + lin(c.g) + lin(c.b); }
               const float idle = N * 1.0f;
-              float ma = idle + sum / 255.0f * 20.0f;
+              float ma = idle + sum * 20.0f;
               const float budget = ${led_max_ma};
               if (ma > budget) {
-                uint8_t f = (uint8_t) (255.0f * (budget - idle) / (ma - idle));
+                // poměr v lineárním proudu → zpět do hodnot před gamma korekcí
+                uint8_t f = (uint8_t) (255.0f * powf((budget - idle) / (ma - idle), 1.0f / 2.8f));
                 for (int i = 0; i < N; i++) it[i] = it[i].get() * f;
                 ma = budget;
               }

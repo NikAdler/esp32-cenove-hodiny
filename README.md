@@ -125,7 +125,7 @@ Stejná simulace kroužku jako `ring_preview.js`, ale jako karta do dashboardu H
 ## 6. Hardware
 - **Deska:** ESP32-DevKitV1, 30 pinů, micro-USB, převodník CH9102.
 - **Kroužek:** WS2812B, 24 LED, montovaný pootočený o 7,5° (viz 3.3).
-- **Napájení (rozhodnutí 15. 12. 2026):** nabíječka 5 V (aspoň 1 A, nejlépe 2 A) do **micro-USB na desce**. Kroužek se napájí z pinu **VIN**, kde je USB 5 V za ochrannou diodou, tedy ~4,7 V. Cesta přes desku snese ~1 A, proto firmware obsahuje **proudový omezovač**: každý snímek odhadne odběr LED (20 mA na kanál + 1 mA klid/LED, z hodnot před gamma korekcí, tedy konzervativně) a při překročení `led_max_ma` (substitution, 600 mA) celý snímek úměrně ztlumí. ESP (~250 mA) + LED ≤ 600 mA ≈ 850 mA < 1 A. Odhad je vidět v diagnostické entitě `Odhad odběru LED`.
+- **Napájení (rozhodnutí 15. 12. 2026):** nabíječka 5 V (aspoň 1 A, nejlépe 2 A) do **micro-USB na desce**. Kroužek se napájí z pinu **VIN**, kde je USB 5 V za ochrannou diodou, tedy ~4,7 V. Cesta přes desku snese ~1 A, proto firmware obsahuje **proudový omezovač**: každý snímek odhadne odběr LED (20 mA na kanál + 1 mA klid/LED, z hodnot **po** gamma korekci 2.8, tedy reálný odběr; ztlumení se přepočítá zpět přes 1/2.8) a při překročení `led_max_ma` (substitution, 600 mA) celý snímek úměrně ztlumí. ESP (~250 mA) + LED ≤ 600 mA ≈ 850 mA < 1 A. Odhad je vidět v diagnostické entitě `Odhad odběru LED`.
 - **Převodník úrovní 74HCT125** (DIP-14, koupeno v GM Electronic). Obousměrné převodníky s BSS138 (např. Laskakit LA161006) na WS2812 **nefungují spolehlivě** (pomalé hrany). Laskakit 74HCT125 nevede.
 
 | Odkud | Kam |
