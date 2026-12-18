@@ -358,6 +358,21 @@ number:
       sorting_group_id: grp_anim
       sorting_weight: 5
 
+  - platform: template
+    id: breath_floor
+    name: "Jas v nádechu (0 = do tmy)"
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 90
+    step: 5
+    initial_value: 40
+    optimistic: true
+    restore_value: true
+    mode: slider
+    web_server:
+      sorting_group_id: grp_anim
+      sorting_weight: 6
+
   # --- Jas a noc ---
   - platform: template
     id: bright_day
@@ -604,6 +619,10 @@ light:
               bool clock_phase = (mode == 2);
               float env = 1.0f, sweep = 1.0f;
               bool in_trans = false;
+              // Při přechodu kroužek neklesá do tmy, ale jen na "Jas v nádechu" (podíl z jasu před
+              // gamma korekcí; 40 % vypadá zhruba jako 8 % světla). Tím odpadá skok z nejnižší
+              // úrovně do tmy, který 8bitové LED neumí udělat plynule.
+              const float fl = clampf(id(breath_floor).state / 100.0f, 0.0f, 0.9f);
               if (mode == 0) {
                 uint32_t tr = (uint32_t) id(trans_ms).state;
                 uint32_t pause = 200;
@@ -621,9 +640,11 @@ light:
                 uint32_t t = (uint32_t) (wall_ms % (uint64_t) (segS + segC));
                 uint32_t lt = t, hold = hs;
                 if (t >= segS) { clock_phase = true; lt = t - segS; hold = hc; }
-                // Přechod: rozsvícení sin, zhasnutí cos → u tmy je změna nejrychlejší, takže kroužek
-                // neprodlévá na nejnižších (už nespojitých) úrovních jasu a nezhasíná „skokem“.
-                auto breath = [&](float x) { return sinf(clampf(x, 0.0f, 1.0f) * 1.5707963f); };
+                // Křivka přechodu: s podlahou (fl > 0) symetrický sinus (nejplynulejší);
+                // bez podlahy sin/cos, aby kroužek neprodléval na nejnižších úrovních u tmy.
+                auto breath = [&](float x) {
+                  return fl > 0.001f ? ease(x) : sinf(clampf(x, 0.0f, 1.0f) * 1.5707963f);
+                };
                 if (lt < fi)                   { env = breath(lt / (float) fi); sweep = lt / (float) fi; in_trans = true; }
                 else if (lt < fi + hold)       { env = 1.0f; }
                 else if (lt < fi + hold + fo)  { env = breath(1.0f - (lt - fi - hold) / (float) fo); in_trans = true; }
@@ -633,7 +654,7 @@ light:
 
               // ---------- semafor ----------
               if (!clock_phase) {
-                Color c = scale(sem, b_day * env);
+                Color c = scale(sem, b_day * (fl + (1.0f - fl) * env));
                 for (int i = 0; i < N; i++) it[i] = c;
                 return;
               }
@@ -651,7 +672,7 @@ light:
                 Color c = price_color(p);
                 if (d == 0) c = c.gradient(Color(255, 255, 255), (uint8_t) (mk * 255));
                 float f = clampf(sweep * N - d, 0, 1);              // rozsvícení oběhem
-                it[phys(k)] = scale(c, b_day * env * f);
+                it[phys(k)] = scale(c, b_day * (fl + (1.0f - fl) * env * f));
               }
             }();
 

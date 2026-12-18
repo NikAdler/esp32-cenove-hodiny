@@ -67,7 +67,8 @@ pause = 200 ms; fi = fo = (trans_ms − pause)/2
 segS = fi + hold_sem + fo + pause;  segC = fi + hold_clock + fo + pause
 t = wall_clock_ms % (segS + segC)
 ```
-Uvnitř segmentu: fade-in `sin(x·π/2)` → hold (1) → fade-out `cos(x·π/2)` → pauza (0). **Proč ne symetrický sinus (1−cos)/2:** WS2812 má 8 bitů a po gamma 2.8 jsou nejnižší úrovně hrubé (1/255 je ve tmě ještě vidět). Symetrická křivka u tmy zpomaluje, kroužek pak ~0,4 s prodlévá na nejnižším jasu a pak „skokem“ zhasne. sin/cos je u tmy nejrychlejší, takže tato fáze trvá jen ~0,15 s. (Opraveno 18. 12. 2026 podle pozorování na skutečném kroužku.) V režimu hodin se při fade-in navíc LED rozsvěcují oběhem: `f = clamp(sweep*N − d)`.
+Uvnitř segmentu: fade-in `sin(x·π/2)` → hold (1) → fade-out `cos(x·π/2)` → pauza (0). **Proč ne symetrický sinus (1−cos)/2:** WS2812 má 8 bitů a po gamma 2.8 jsou nejnižší úrovně hrubé (1/255 je ve tmě ještě vidět). Symetrická křivka u tmy zpomaluje, kroužek pak ~0,4 s prodlévá na nejnižším jasu a pak „skokem“ zhasne. sin/cos je u tmy nejrychlejší, takže tato fáze trvá jen ~0,15 s. (Opraveno 18. 12. 2026 podle pozorování na skutečném kroužku.)
+**Podlaha jasu (18. 12. 2026, výchozí řešení):** ani zkrácení ve skutečnosti skok úplně neodstranilo. Proto přechod standardně neklesá do tmy, ale jen na `Jas v nádechu` (výchozí 40 % z jasu před gamma korekcí, což vypadá zhruba jako 8 % světla). Úroveň LED je `fl + (1 − fl) · env · sweep`. S podlahou se používá symetrický sinus (nejplynulejší). Hodnota 0 vrací původní chování: do tmy s křivkou sin/cos. Pauza 200 ms je při podlaze na podlaze, ne ve tmě. Hodiny se při rozsvěcení dál poznají podle oběhu. V režimu hodin se při fade-in navíc LED rozsvěcují oběhem: `f = clamp(sweep*N − d)`.
 **Fáze se počítá z epoch času, ne z `millis()`**, aby náhled v prohlížeči (Date.now()) běžel synchronně s kroužkem. Firmware skládá `wall_ms` ze sekund z `ha_time` a zlomku z `millis()`.
 
 ### 3.3 Ciferník
@@ -88,7 +89,7 @@ Nastavení `LED na pozici 12:00` proto znamená **„první LED po 12:00“** a 
 
 ## 4. Nastavení (template number/select, `restore_value: true`)
 Barvy a prahy: `Barevná škála`, `Zelená do` (7.0), `Červená od` (10.0), `Relativní škála – min. rozpětí` (1.5), `Přetok pro zelený semafor` (300 W).
-Animace: `Režim zobrazení`, `Doba semaforu` (10 s), `Doba hodin` (10 s), `Délka přechodu (dýchání)` (3000 ms), `Ručička – podíl bílé` (50 %).
+Animace: `Režim zobrazení`, `Doba semaforu` (10 s), `Doba hodin` (10 s), `Délka přechodu (dýchání)` (3000 ms), `Ručička – podíl bílé` (50 %), `Jas v nádechu (0 = do tmy)` (40 %).
 Jas a noc: `Jas den` (50 %), `Jas noc (0 = vypnuto)` (8 %), `Noc od` (22), `Noc do` (6).
 Montáž: `LED na pozici 12:00` (0), `Směr LED`, `Test montáže (LED 12:00 bíle)`.
 
@@ -108,7 +109,7 @@ UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a 
 ## 5a. Lovelace karta `cenove-hodiny-card`
 Stejná simulace kroužku jako `ring_preview.js`, ale jako karta do dashboardu HA. Nepotřebuje přístup k ESP ani internet.
 - **Data:** bere přímo z HA. Cenu a předpověď z `sensor.goodwe_inverter_cena_spotreby` (atribut `price_list`, mapa hodina → cena), síť z `sensor.go_econtroller_grid_power`. Nastavení čte z entit zařízení, které hledá podle `friendly_name` = `"<device_name> <název entity>"` (seznam `CH_NAMES`). Záložně hledá podle konce jména a `entity_id` obsahujícího název zařízení.
-- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.1.1` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
+- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.2.0` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
 - **Konfigurace karty:**
   ```yaml
   type: custom:cenove-hodiny-card

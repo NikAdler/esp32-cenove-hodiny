@@ -23,7 +23,7 @@
 //  Velikost karty: v zobrazení „Sekce“ jde měnit tažením / na kartě Rozvržení
 //  v editoru (getGridOptions). Obsah se přizpůsobuje šířce (CSS container queries).
 // ============================================================================
-const CH_VERSION = '1.1.1';
+const CH_VERSION = '1.2.0';
 
 // Názvy entit v ESPHome (musí odpovídat "name:" v YAML)
 const CH_NAMES = {
@@ -38,6 +38,7 @@ const CH_NAMES = {
   holdC: 'Doba hodin',
   trans: 'Délka přechodu (dýchání)',
   marker: 'Ručička – podíl bílé',
+  floor: 'Jas v nádechu (0 = do tmy)',
   nStart: 'Noc od',
   nEnd: 'Noc do',
   bNight: 'Jas noc (0 = vypnuto)',
@@ -270,6 +271,7 @@ class CenoveHodinyCard extends HTMLElement {
 
     const mode = this._str('mode');
     let clock = mode === 'Jen hodiny', env = 1, sweep = 1, trans = false;
+    const fl = C.clamp(this._num('floor', 40) / 100, 0, 0.9);
     if (mode === 'Střídat' || mode === '') {
       const tr = Math.floor(this._num('trans', 3000)), pause = 200;
       let fi = tr > pause ? Math.floor((tr - pause) / 2) : 1; if (fi < 1) fi = 1;
@@ -278,14 +280,14 @@ class CenoveHodinyCard extends HTMLElement {
       const t = nowMs % (segS + segC);
       let lt = t, hold = hs;
       if (t >= segS) { clock = true; lt = t - segS; hold = hc; }
-      const breath = (x) => Math.sin(C.clamp(x, 0, 1) * Math.PI / 2);   // shodné s firmwarem
+      const breath = (x) => (fl > 0.001 ? C.ease(x) : Math.sin(C.clamp(x, 0, 1) * Math.PI / 2));   // shodné s firmwarem
       if (lt < fi) { env = breath(lt / fi); sweep = lt / fi; trans = true; }
       else if (lt < fi + hold) env = 1;
       else if (lt < 2 * fi + hold) { env = breath(1 - (lt - fi - hold) / fi); trans = true; }
       else { env = 0; trans = true; }
     }
     this._modeTxt.textContent = trans ? 'přechod' : clock ? 'cenové hodiny' : 'semafor';
-    if (!clock) { this._all(sem, env); return; }
+    if (!clock) { this._all(sem, fl + (1 - fl) * env); return; }
 
     const slot = 43200 / N;
     const sec12 = (d0.getHours() % 12) * 3600 + d0.getMinutes() * 60 + d0.getSeconds();
@@ -296,7 +298,7 @@ class CenoveHodinyCard extends HTMLElement {
       if (p === null) { this._paint(k, [0, 0, 0], 0); continue; }
       let c = C.color(p, lo, hi);
       if (d === 0) c = c.map((v) => v + (255 - v) * mk);
-      this._paint(k, c, env * C.clamp(sweep * N - d, 0, 1));
+      this._paint(k, c, fl + (1 - fl) * env * C.clamp(sweep * N - d, 0, 1));
     }
   }
 

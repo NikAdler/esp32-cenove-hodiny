@@ -23,6 +23,7 @@
     holdC: 'number/Doba hodin',
     trans: 'number/Délka přechodu (dýchání)',
     marker: 'number/Ručička – podíl bílé',
+    floor: 'number/Jas v nádechu (0 = do tmy)',
     bDay: 'number/Jas den',
     bNight: 'number/Jas noc (0 = vypnuto)',
     nStart: 'number/Noc od',
@@ -165,6 +166,7 @@
     // fáze cyklu – ukotvená na reálný čas (stejně jako firmware)
     const mode = str('mode');
     let clock = mode === 'Jen hodiny', env = 1, sweep = 1, trans = false;
+    const fl = clamp(num('floor', 40) / 100, 0, 0.9);
     if (mode === 'Střídat' || mode === '') {
       const tr = Math.floor(num('trans', 3000)), pause = 200;
       let fi = tr > pause ? Math.floor((tr - pause) / 2) : 1; if (fi < 1) fi = 1;
@@ -173,7 +175,7 @@
       const t = nowMs % (segS + segC);
       let lt = t, hold = hs;
       if (t >= segS) { clock = true; lt = t - segS; hold = hc; }
-      const breath = (x) => Math.sin(clamp(x, 0, 1) * Math.PI / 2);   // shodné s firmwarem
+      const breath = (x) => (fl > 0.001 ? ease(x) : Math.sin(clamp(x, 0, 1) * Math.PI / 2));   // shodné s firmwarem
       if (lt < fi) { env = breath(lt / fi); sweep = lt / fi; trans = true; }
       else if (lt < fi + hold) env = 1;
       else if (lt < 2 * fi + hold) { env = breath(1 - (lt - fi - hold) / fi); trans = true; }
@@ -182,7 +184,7 @@
     modeTxt.textContent = trans ? 'přechod' : clock ? 'cenové hodiny' : 'semafor';
     // Náhled ukazuje barvy v plném jasu; "Jas den" se v něm záměrně neprojevuje (byl by na obrazovce nečitelný).
 
-    if (!clock) { leds.forEach((_, k) => paint(k, sem, env)); return requestAnimationFrame(frame); }
+    if (!clock) { leds.forEach((_, k) => paint(k, sem, fl + (1 - fl) * env)); return requestAnimationFrame(frame); }
 
     const slot = 43200 / N;
     const sec12 = (d0.getHours() % 12) * 3600 + d0.getMinutes() * 60 + d0.getSeconds();
@@ -193,7 +195,7 @@
       if (p === null) { paint(k, OFF, 0); continue; }
       let c = priceColor(p, lo, hi);
       if (d === 0) c = c.map((v) => v + (255 - v) * mk);
-      paint(k, c, env * clamp(sweep * N - d, 0, 1));
+      paint(k, c, fl + (1 - fl) * env * clamp(sweep * N - d, 0, 1));
     }
     requestAnimationFrame(frame);
   }
