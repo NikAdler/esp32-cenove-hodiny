@@ -67,7 +67,7 @@ pause = 200 ms; fi = fo = (trans_ms − pause)/2
 segS = fi + hold_sem + fo + pause;  segC = fi + hold_clock + fo + pause
 t = wall_clock_ms % (segS + segC)
 ```
-Uvnitř segmentu: fade-in `ease(lt/fi)` → hold (1) → fade-out `ease(1−…)` → pauza (0). V režimu hodin se při fade-in navíc LED rozsvěcují oběhem: `f = clamp(sweep*N − d)`.
+Uvnitř segmentu: fade-in `sin(x·π/2)` → hold (1) → fade-out `cos(x·π/2)` → pauza (0). **Proč ne symetrický sinus (1−cos)/2:** WS2812 má 8 bitů a po gamma 2.8 jsou nejnižší úrovně hrubé (1/255 je ve tmě ještě vidět). Symetrická křivka u tmy zpomaluje, kroužek pak ~0,4 s prodlévá na nejnižším jasu a pak „skokem“ zhasne. sin/cos je u tmy nejrychlejší, takže tato fáze trvá jen ~0,15 s. (Opraveno 18. 12. 2026 podle pozorování na skutečném kroužku.) V režimu hodin se při fade-in navíc LED rozsvěcují oběhem: `f = clamp(sweep*N − d)`.
 **Fáze se počítá z epoch času, ne z `millis()`**, aby náhled v prohlížeči (Date.now()) běžel synchronně s kroužkem. Firmware skládá `wall_ms` ze sekund z `ha_time` a zlomku z `millis()`.
 
 ### 3.3 Ciferník
@@ -108,7 +108,7 @@ UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a 
 ## 5a. Lovelace karta `cenove-hodiny-card`
 Stejná simulace kroužku jako `ring_preview.js`, ale jako karta do dashboardu HA. Nepotřebuje přístup k ESP ani internet.
 - **Data:** bere přímo z HA. Cenu a předpověď z `sensor.goodwe_inverter_cena_spotreby` (atribut `price_list`, mapa hodina → cena), síť z `sensor.go_econtroller_grid_power`. Nastavení čte z entit zařízení, které hledá podle `friendly_name` = `"<device_name> <název entity>"` (seznam `CH_NAMES`). Záložně hledá podle konce jména a `entity_id` obsahujícího název zařízení.
-- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.1.0` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
+- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.1.1` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
 - **Konfigurace karty:**
   ```yaml
   type: custom:cenove-hodiny-card

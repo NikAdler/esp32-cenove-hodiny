@@ -23,7 +23,7 @@
 //  Velikost karty: v zobrazení „Sekce“ jde měnit tažením / na kartě Rozvržení
 //  v editoru (getGridOptions). Obsah se přizpůsobuje šířce (CSS container queries).
 // ============================================================================
-const CH_VERSION = '1.1.0';
+const CH_VERSION = '1.1.1';
 
 // Názvy entit v ESPHome (musí odpovídat "name:" v YAML)
 const CH_NAMES = {
@@ -278,9 +278,10 @@ class CenoveHodinyCard extends HTMLElement {
       const t = nowMs % (segS + segC);
       let lt = t, hold = hs;
       if (t >= segS) { clock = true; lt = t - segS; hold = hc; }
-      if (lt < fi) { env = C.ease(lt / fi); sweep = lt / fi; trans = true; }
+      const breath = (x) => Math.sin(C.clamp(x, 0, 1) * Math.PI / 2);   // shodné s firmwarem
+      if (lt < fi) { env = breath(lt / fi); sweep = lt / fi; trans = true; }
       else if (lt < fi + hold) env = 1;
-      else if (lt < 2 * fi + hold) { env = C.ease(1 - (lt - fi - hold) / fi); trans = true; }
+      else if (lt < 2 * fi + hold) { env = breath(1 - (lt - fi - hold) / fi); trans = true; }
       else { env = 0; trans = true; }
     }
     this._modeTxt.textContent = trans ? 'přechod' : clock ? 'cenové hodiny' : 'semafor';

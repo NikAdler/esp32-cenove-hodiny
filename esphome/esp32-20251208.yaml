@@ -621,9 +621,12 @@ light:
                 uint32_t t = (uint32_t) (wall_ms % (uint64_t) (segS + segC));
                 uint32_t lt = t, hold = hs;
                 if (t >= segS) { clock_phase = true; lt = t - segS; hold = hc; }
-                if (lt < fi)                   { env = ease(lt / (float) fi); sweep = lt / (float) fi; in_trans = true; }
+                // Přechod: rozsvícení sin, zhasnutí cos → u tmy je změna nejrychlejší, takže kroužek
+                // neprodlévá na nejnižších (už nespojitých) úrovních jasu a nezhasíná „skokem“.
+                auto breath = [&](float x) { return sinf(clampf(x, 0.0f, 1.0f) * 1.5707963f); };
+                if (lt < fi)                   { env = breath(lt / (float) fi); sweep = lt / (float) fi; in_trans = true; }
                 else if (lt < fi + hold)       { env = 1.0f; }
-                else if (lt < fi + hold + fo)  { env = ease(1.0f - (lt - fi - hold) / (float) fo); in_trans = true; }
+                else if (lt < fi + hold + fo)  { env = breath(1.0f - (lt - fi - hold) / (float) fo); in_trans = true; }
                 else                           { env = 0.0f; in_trans = true; }
               }
               id(g_state) = in_trans ? 4 : (clock_phase ? 2 : 1);
