@@ -91,7 +91,7 @@ Nastavení `LED na pozici 12:00` proto znamená **„první LED po 12:00“** a 
 Barvy a prahy: `Barevná škála`, `Zelená do` (7.0), `Červená od` (10.0), `Relativní škála – min. rozpětí` (1.5), `Přetok pro zelený semafor` (300 W).
 Animace: `Režim zobrazení`, `Doba semaforu` (10 s), `Doba hodin` (10 s), `Délka přechodu (dýchání)` (3000 ms), `Ručička – podíl bílé` (50 %), `Jas v nádechu (0 = do tmy)` (40 %).
 Jas a noc: `Jas den` (50 %), `Jas noc (0 = vypnuto)` (8 %), `Noc od` (22), `Noc do` (6).
-Montáž: `LED na pozici 12:00` (0), `Směr LED` (*Normální* / *Obrácený*; popisuje číslování diod na kroužku, ne směr animace, ta běží vždy po směru hodin. Uživatelův kroužek potřebuje *Obrácený*. Volby se do 19. 12. 2026 jmenovaly „Po směru hodin“ / „Proti směru hodin“, což mátlo; uložený index zůstal), `Test montáže (LED 12:00 bíle)`: bílá = první LED po 12:00, modrá = následující po směru hodin. Správné nastavení: modrá je vpravo od bílé.
+Montáž: `LED na pozici 12:00` (0), `Směr LED` (*Normální* / *Obrácený*; popisuje číslování diod na kroužku, ne směr animace, ta běží vždy po směru hodin. Uživatelův kroužek potřebuje *Obrácený*. Volby se do 19. 12. 2026 jmenovaly „Po směru hodin“ / „Proti směru hodin“, což mátlo; uložený index zůstal), `Test montáže (LED 12:00 bíle)`: bílá = první LED po 12:00, modrá = následující po směru hodin. Správné nastavení: modrá je vpravo od bílé. `Test RGB (duha)` (od 19. 12. 2026): duha obíhá po směru hodin, 1 otáčka za 3 s, jas podle `Jas den`. Testy se navzájem vypínají. Náhledy (ESP UI i karta) ho zobrazují také.
 
 UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a noční režim, Montáž kroužku, Systém. **`local: false` je povinné**: s `local: true` ESPHome (ověřeno na 2026.11) servíruje předpřipravený index z `server_index_v3.h`, který `/0.js` neobsahuje, takže `js_include` se tiše ignoruje. Důsledek: standardní část UI se stahuje z CDN ESPHome a prohlížeč potřebuje internet. Karta s náhledem se načítá z ESP.
 
@@ -109,7 +109,7 @@ UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a 
 ## 5a. Lovelace karta `cenove-hodiny-card`
 Stejná simulace kroužku jako `ring_preview.js`, ale jako karta do dashboardu HA. Nepotřebuje přístup k ESP ani internet.
 - **Data:** bere přímo z HA. Cenu a předpověď z `sensor.goodwe_inverter_cena_spotreby` (atribut `price_list`, mapa hodina → cena), síť z `sensor.go_econtroller_grid_power`. Nastavení čte z entit zařízení, které hledá podle `friendly_name` = `"<device_name> <název entity>"` (seznam `CH_NAMES`). Záložně hledá podle konce jména a `entity_id` obsahujícího název zařízení.
-- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.2.0` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
+- **Instalace:** soubor do `/config/www/`. Pak Nastavení → Ovládací panely → ⋮ → Zdroje (vyžaduje Pokročilý režim v profilu) → přidat `/local/cenove-hodiny-card.js?v=1.3.0` jako *JavaScript modul*. Po každé změně souboru zvýšit `?v=`.
 - **Konfigurace karty:**
   ```yaml
   type: custom:cenove-hodiny-card

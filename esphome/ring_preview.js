@@ -15,6 +15,7 @@
     cheapest: 'text_sensor/Nejlevnější hodina (12 h)',
     light: 'light/Kroužek',
     test: 'switch/Test montáže (LED 12:00 bíle)',
+    rgb: 'switch/Test RGB (duha)',
     thrG: 'number/Zelená do',
     thrR: 'number/Červená od',
     relSpan: 'number/Relativní škála – min. rozpětí',
@@ -124,6 +125,10 @@
     const u = (t - 0.5) * 2; return [255, 160 * (1 - u), 0];
   };
   const OFF = [28, 28, 28];
+  const hsv = (h) => {   // h 0–1, plná sytost a jas
+    const i = Math.floor(h * 6), f = h * 6 - i, q = 255 * (1 - f), t = 255 * f;
+    return [[255, t, 0], [q, 255, 0], [0, 255, t], [0, q, 255], [t, 0, 255], [255, 0, q]][i % 6];
+  };
   const paint = (k, c, f) => {
     f = clamp(f, 0, 1);
     const m = (i) => Math.round(c[i] * f + OFF[i] * (1 - f));
@@ -143,6 +148,11 @@
     if (S[E.test]?.value === true) {
       leds.forEach((_, k) => paint(k, OFF, 0)); paint(0, [255, 255, 255], 1); paint(1, [0, 0, 255], 1);
       modeTxt.textContent = 'test montáže'; return requestAnimationFrame(frame);
+    }
+    if (S[E.rgb]?.value === true) {
+      const shift = (nowMs % 3000) / 3000;
+      for (let k = 0; k < N; k++) paint(k, hsv((((k / N - shift) % 1) + 1) % 1), 1);
+      modeTxt.textContent = 'test RGB'; return requestAnimationFrame(frame);
     }
     if (isNaN(price) || status === 'Bez dat z HA') {
       const ph = (nowMs % 5000) / 5000, e = ease(ph < 0.5 ? ph * 2 : 2 - ph * 2);

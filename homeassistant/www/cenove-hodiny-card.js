@@ -23,13 +23,14 @@
 //  Velikost karty: v zobrazení „Sekce“ jde měnit tažením / na kartě Rozvržení
 //  v editoru (getGridOptions). Obsah se přizpůsobuje šířce (CSS container queries).
 // ============================================================================
-const CH_VERSION = '1.2.0';
+const CH_VERSION = '1.3.0';
 
 // Názvy entit v ESPHome (musí odpovídat "name:" v YAML)
 const CH_NAMES = {
   status: 'Stav kroužku',
   light: 'Kroužek',
   test: 'Test montáže (LED 12:00 bíle)',
+  rgb: 'Test RGB (duha)',
   thrG: 'Zelená do',
   thrR: 'Červená od',
   relSpan: 'Relativní škála – min. rozpětí',
@@ -254,6 +255,14 @@ class CenoveHodinyCard extends HTMLElement {
 
     if (this._st('light') && this._str('light') !== 'on') { this._all([0, 0, 0], 0); this._modeTxt.textContent = 'vypnuto'; return; }
     if (this._str('test') === 'on') { this._all([0, 0, 0], 0); this._paint(0, [255, 255, 255], 1); this._paint(1, [0, 0, 255], 1); this._modeTxt.textContent = 'test montáže'; return; }
+    if (this._str('rgb') === 'on') {
+      const shift = (nowMs % 3000) / 3000;
+      for (let k = 0; k < N; k++) {
+        const h = (((k / N - shift) % 1) + 1) % 1, i = Math.floor(h * 6), f = h * 6 - i, q = 255 * (1 - f), t = 255 * f;
+        this._paint(k, [[255, t, 0], [q, 255, 0], [0, 255, t], [0, q, 255], [t, 0, 255], [255, 0, q]][i % 6], 1);
+      }
+      this._modeTxt.textContent = 'test RGB'; return;
+    }
     if (isNaN(price) || status === 'Bez dat z HA') {
       const ph = (nowMs % 5000) / 5000, e = C.ease(ph < 0.5 ? ph * 2 : 2 - ph * 2);
       this._all([255, 255, 255], 0.05 + 0.3 * e); this._modeTxt.textContent = 'bez dat'; return;

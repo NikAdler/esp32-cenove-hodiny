@@ -185,6 +185,7 @@ text_sensor:
         case 3: s = "Noční režim"; break;
         case 4: s = "Přechod"; break;
         case 5: s = "Test montáže"; break;
+        case 6: s = "Test RGB"; break;
         default: s = "Bez dat z HA"; break;
       }
       if (s == last) return {};
@@ -498,9 +499,22 @@ switch:
     name: "Test montáže (LED 12:00 bíle)"
     optimistic: true
     restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - switch.turn_off: sw_rgb
     web_server:
       sorting_group_id: grp_montaz
       sorting_weight: 3
+
+  - platform: template
+    id: sw_rgb
+    name: "Test RGB (duha)"
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - switch.turn_off: sw_test
+    web_server:
+      sorting_group_id: grp_montaz
+      sorting_weight: 4
 
 button:
   - platform: restart
@@ -552,6 +566,19 @@ light:
                 it[phys(0)] = Color(255, 255, 255);
                 it[phys(1)] = Color(0, 0, 255);     // modrá = směr "po hodinách"
                 id(g_state) = 5;
+                return;
+              }
+
+              // ---------- test RGB: duha obíhá po směru hodin, 1 otáčka za 3 s ----------
+              // Ověří všechny barvy a diody najednou; jas podle "Jas den", hlídá ho proudový omezovač.
+              if (id(sw_rgb).state) {
+                float bd = id(bright_day).state / 100.0f;
+                uint8_t shift = (uint8_t) ((ms % 3000) * 256 / 3000);
+                for (int k = 0; k < N; k++) {
+                  uint8_t hue = (uint8_t) (k * 256 / N - shift);
+                  it[phys(k)] = scale(ESPHSVColor(hue, 255, 255).to_rgb(), bd);
+                }
+                id(g_state) = 6;
                 return;
               }
 
