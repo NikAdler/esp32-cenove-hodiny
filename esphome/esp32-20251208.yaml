@@ -480,10 +480,12 @@ select:
   - platform: template
     id: sel_dir
     name: "Směr LED"
+    # Popisuje zapojení kroužku, ne směr animace (ta běží vždy po směru hodin).
+    # Pořadí voleb se nesmí měnit – uložená hodnota je index (0 = normální, 1 = obrácený).
     options:
-      - "Po směru hodin"
-      - "Proti směru hodin"
-    initial_option: "Po směru hodin"
+      - "Normální"
+      - "Obrácený"
+    initial_option: "Normální"
     optimistic: true
     restore_value: true
     web_server:

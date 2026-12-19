@@ -91,7 +91,7 @@ Nastavení `LED na pozici 12:00` proto znamená **„první LED po 12:00“** a 
 Barvy a prahy: `Barevná škála`, `Zelená do` (7.0), `Červená od` (10.0), `Relativní škála – min. rozpětí` (1.5), `Přetok pro zelený semafor` (300 W).
 Animace: `Režim zobrazení`, `Doba semaforu` (10 s), `Doba hodin` (10 s), `Délka přechodu (dýchání)` (3000 ms), `Ručička – podíl bílé` (50 %), `Jas v nádechu (0 = do tmy)` (40 %).
 Jas a noc: `Jas den` (50 %), `Jas noc (0 = vypnuto)` (8 %), `Noc od` (22), `Noc do` (6).
-Montáž: `LED na pozici 12:00` (0), `Směr LED`, `Test montáže (LED 12:00 bíle)`.
+Montáž: `LED na pozici 12:00` (0), `Směr LED` (*Normální* / *Obrácený*; popisuje číslování diod na kroužku, ne směr animace, ta běží vždy po směru hodin. Uživatelův kroužek potřebuje *Obrácený*. Volby se do 19. 12. 2026 jmenovaly „Po směru hodin“ / „Proti směru hodin“, což mátlo; uložený index zůstal), `Test montáže (LED 12:00 bíle)`: bílá = první LED po 12:00, modrá = následující po směru hodin. Správné nastavení: modrá je vpravo od bílé.
 
 UI je ve web_server v3 se `sorting_groups`: Stav, Barvy a prahy, Animace, Jas a noční režim, Montáž kroužku, Systém. **`local: false` je povinné**: s `local: true` ESPHome (ověřeno na 2026.11) servíruje předpřipravený index z `server_index_v3.h`, který `/0.js` neobsahuje, takže `js_include` se tiše ignoruje. Důsledek: standardní část UI se stahuje z CDN ESPHome a prohlížeč potřebuje internet. Karta s náhledem se načítá z ESP.
 
